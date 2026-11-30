@@ -52,7 +52,6 @@ class TicketService:
         name, email, message = data.name, data.email, data.message
         channel, is_premium, language = data.channel, data.is_premium, data.language
         previous_tickets, created_at = data.previous_tickets, data.created_at
-tiene menú contextual
 
         self._validate(name, email, message)
         priority = self._compute_priority(message, is_premium, previous_tickets)
