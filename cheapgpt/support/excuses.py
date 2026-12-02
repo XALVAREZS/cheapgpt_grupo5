@@ -68,10 +68,23 @@ class Excuse:
         )
 
 
+class OutageRules:
+    def pick_reason(self, service: str, severity: str, days_down: int) -> str:
+        reasons = REASONS[severity]
+        return reasons[(days_down + len(service)) % len(reasons)]
+
+    def repair_days(self, service: str, severity: str, days_down: int) -> int:
+        days = BASE_REPAIR_DAYS[severity] + days_down
+        if service == "chat" and severity != "leve":
+            days += 1
+        return days
+
+
 class ExcuseService:
     def __init__(self) -> None:
         self._counter = 0
         self._history: list[Excuse] = []
+        self._rules = OutageRules()
 
     def most_affected_service(self) -> str | None:
         if not self._history:
@@ -99,22 +112,12 @@ class ExcuseService:
             service=service,
             severity=severity,
             days_down=days_down,
-            reason=self._pick_reason(service, severity, days_down),
-            repair_days=self._repair_days(service, severity, days_down) * customer.patience_factor(),
+            reason=self._rules.pick_reason(service, severity, days_down),
+            repair_days=self._rules.repair_days(service, severity, days_down) * customer.patience_factor(),
             compensation=self._compensation(customer),
         )
         self._history.append(excuse)
         return excuse
-
-    def _pick_reason(self, service: str, severity: str, days_down: int) -> str:
-        reasons = REASONS[severity]
-        return reasons[(days_down + len(service)) % len(reasons)]
-
-    def _repair_days(self, service: str, severity: str, days_down: int) -> int:
-        days = BASE_REPAIR_DAYS[severity] + days_down
-        if service == "chat" and severity != "leve":
-            days += 1
-        return days
 
     def _compensation(self, customer: Customer) -> str:
         if customer.plan == "premium_economico" and customer.months_as_customer >= 12:
