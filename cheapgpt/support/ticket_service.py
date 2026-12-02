@@ -8,7 +8,16 @@ from typing import Callable
 
 MIN_MESSAGE_LENGTH = 10
 
-@dataclass(frozen=True)class ComplaintData:    name: stremail: strmessage: strchannel: stris_premium: boolprevious_tickets: intlanguage: strcreated_at: datetime
+@dataclass(frozen=True)
+class ComplaintData:
+    name: str
+    email: str
+    message: str
+    channel: str
+    is_premium: bool
+    previous_tickets: int
+    language: str
+    created_at: datetime
 @dataclass(frozen=True)
 class Ticket:
     id: str
@@ -44,7 +53,7 @@ class TicketService:
     ) -> Ticket:
         previous_tickets = len(self.tickets_for(email))
         created_at = self._clock()
-       return self._register_ticket(
+        return self._register_ticket(
             ComplaintData(name, email, message, channel, is_premium, previous_tickets, language, created_at)
         )
  
