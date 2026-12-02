@@ -3,26 +3,37 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from enum import Enum
 
-BASE_REPAIR_DAYS = {"leve": 2, "grave": 7, "apocaliptica": 30}
 
-REASONS = {
-    "leve": (
+class Severity(Enum):
+    LEVE = ("leve", 2, (
         "el servidor se quedo dormido",
         "alguien desenchufo el router para cargar el celular",
         "el wifi de la oficina esta en modo ahorro de energia",
-    ),
-    "grave": (
+    ))
+    GRAVE = ("grave", 7, (
         "el hamster que mueve el servidor pidio vacaciones",
         "el practicante hizo push directo a main",
         "se nos acabo el saldo de la tarjeta de credito",
-    ),
-    "apocaliptica": (
+    ))
+    APOCALIPTICA = ("apocaliptica", 30, (
         "el datacenter (un notebook del 2012) se prendio fuego",
         "la IA tomo conciencia y renuncio",
         "borramos la base de datos y el backup estaba en la misma carpeta",
-    ),
-}
+    ))
+
+    def __init__(self, label: str, base_days: int, reasons: tuple[str, ...]) -> None:
+        self.label = label
+        self.base_days = base_days
+        self.reasons = reasons
+
+    @classmethod
+    def parse(cls, value: str) -> "Severity":
+        for severity in cls:
+            if severity.label == value:
+                return severity
+        raise ValueError(f"Gravedad invalida: {value}")
 
 SERVICE_LABELS = {
     "chat": "el chat",
@@ -49,7 +60,7 @@ class Customer:
 @dataclass(frozen=True)
 class Outage:
     service: str
-    severity: str
+    severity: Severity
     days_down: int
 
 
@@ -77,12 +88,12 @@ class Excuse:
 
 class OutageRules:
     def pick_reason(self, outage: Outage) -> str:
-        reasons = REASONS[outage.severity]
+        reasons = outage.severity.reasons
         return reasons[(outage.days_down + len(outage.service)) % len(reasons)]
 
     def repair_days(self, outage: Outage) -> int:
-        days = BASE_REPAIR_DAYS[outage.severity] + outage.days_down
-        if outage.service == "chat" and outage.severity != "leve":
+        days = outage.severity.base_days + outage.days_down
+        if outage.service == "chat" and outage.severity is not Severity.LEVE:
             days += 1
         return days
 
@@ -108,10 +119,9 @@ class ExcuseService:
             raise ValueError("Los dias caido no pueden ser negativos")
         if customer.plan not in PLAN_PATIENCE_FACTOR:
             raise ValueError(f"Plan invalido: {customer.plan}")
-        if severity not in BASE_REPAIR_DAYS:
-            raise ValueError(f"Gravedad invalida: {severity}")
+        level = Severity.parse(severity)
 
-        outage = Outage(service, severity, days_down)
+        outage = Outage(service, level, days_down)
         self._counter += 1
         excuse = Excuse(
             number=self._counter,
