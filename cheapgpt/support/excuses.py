@@ -32,12 +32,6 @@ SERVICE_LABELS = {
 
 PLAN_PATIENCE_FACTOR = {"gratis": 3, "barato": 2, "premium_economico": 1}
 
-@dataclass(frozen=True)
-class Outage:
-    service: str
-    severity: str
-    days_down: int
-
 
 @dataclass(frozen=True)
 class Customer:
@@ -50,6 +44,13 @@ class Customer:
         if self.months_as_customer == 0:
             factor += 1
         return factor
+
+
+@dataclass(frozen=True)
+class Outage:
+    service: str
+    severity: str
+    days_down: int
 
 
 @dataclass(frozen=True)
@@ -75,13 +76,13 @@ class Excuse:
 
 
 class OutageRules:
-    def pick_reason(self, service: str, severity: str, days_down: int) -> str:
-        reasons = REASONS[severity]
-        return reasons[(days_down + len(service)) % len(reasons)]
+    def pick_reason(self, outage: Outage) -> str:
+        reasons = REASONS[outage.severity]
+        return reasons[(outage.days_down + len(outage.service)) % len(reasons)]
 
-    def repair_days(self, service: str, severity: str, days_down: int) -> int:
-        days = BASE_REPAIR_DAYS[severity] + days_down
-        if service == "chat" and severity != "leve":
+    def repair_days(self, outage: Outage) -> int:
+        days = BASE_REPAIR_DAYS[outage.severity] + outage.days_down
+        if outage.service == "chat" and outage.severity != "leve":
             days += 1
         return days
 
@@ -119,22 +120,12 @@ class ExcuseService:
             service=service,
             severity=severity,
             days_down=days_down,
-            reason=self._pick_reason(outage),
-            repair_days=self._repair_days(outage) * customer.patience_factor(),
+            reason=self._rules.pick_reason(outage),
+            repair_days=self._rules.repair_days(outage) * customer.patience_factor(),
             compensation=self._compensation(customer),
         )
         self._history.append(excuse)
         return excuse
-
-    def _pick_reason(self, outage: Outage) -> str:
-        reasons = REASONS[outage.severity]
-        return reasons[(outage.days_down + len(outage.service)) % len(reasons)]
-
-    def _repair_days(self, outage: Outage) -> int:
-        days = BASE_REPAIR_DAYS[outage.severity] + outage.days_down
-        if outage.service == "chat" and outage.severity != "leve":
-            days += 1
-        return days
 
     def _compensation(self, customer: Customer) -> str:
         if customer.plan == "premium_economico" and customer.months_as_customer >= 12:
